@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timeline Slider Fixed</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #FF9EAA;       
+            --secondary: #FFD1D6;     
+            --bg: #FFF5F6;            
+            --text: #4A4A4A;          
+            
+            /* --- UKURAN BARU LEBIH BESAR --- */
+            --card-width: 600px;      /* Lebar kartu diperbesar */
+            --gap: 100px;             /* Jarak antar kartu lebih lega */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden; 
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            z-index: 10;
+        }
+        h1 { font-size: 2.5rem; color: #333; margin-bottom: 10px; }
+        .subtitle { font-size: 1.1rem; color: #888; font-weight: 500; }
+
+        /* --- JENDELA UTAMA --- */
+        .slider-container {
+            width: 100%;
+            height: 450px; /* Tinggi area slider */
+            position: relative;
+            /* Kita tidak pakai flex center di sini untuk track, tapi absolute positioning */
+        }
+
+        /* Garis background statis (abu-abu) */
+        .slider-container::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 0;
+        }
+
+        /* --- TRACK BERGERAK --- */
+        .track {
+            display: flex;
+            align-items: center;
+            gap: var(--gap);
+            
+            position: absolute;
+            top: 50%;
+            /* Trik Centering: Mulai dari tengah layar (50%), lalu tarik mundur setengah lebar kartu */
+            left: 50%; 
+            margin-left: calc(var(--card-width) / -2); 
+            
+            transform: translateY(-50%) translateX(0px); /* Posisi awal Y di tengah, X di 0 */
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* --- WRAPPER ITEM --- */
+        .card-wrapper {
+            position: relative;
+            width: var(--card-width);
+            flex-shrink: 0; 
+        }
+
+        /* GARIS PENGHUBUNG (PINK) */
+        /* Garis ini menempel di kanan kartu dan memanjang ke kartu berikutnya */
+        .connector {
+            position: absolute;
+            top: 50%;
+            left: 100%; /* Mulai dari ujung kanan kartu */
+            width: var(--gap); /* Sepanjang jarak gap */
+            height: 6px;
+            background: var(--primary);
+            z-index: 1;
+            transform-origin: left;
+            transform: scaleX(0); /* Default: tersembunyi */
+            transition: transform 0.6s ease 0.1s; /* Delay dikit biar mulus */
+            margin-top: -3px; /* Centering vertikal manual */
+        }
+
+        /* --- KARTU FISIK --- */
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 25px;
+            text-align: center;
+            width: 100%;
+            position: relative;
+            z-index: 5; /* Di atas garis */
+            transition: all 0.5s ease;
+            border: 3px solid white; 
+            cursor: pointer;
+            
+            /* Tampilan Default (Tidak Aktif) */
+            opacity: 0.4;
+            transform: scale(0.85);
+            filter: grayscale(100%);
+            box-shadow: none;
+        }
+
+        /* State Aktif */
+        .card.active {
+            opacity: 1;
+            transform: scale(1);
+            filter: grayscale(0%);
+            box-shadow: 0 20px 50px rgba(255, 158, 170, 0.35);
+            border-color: white;
+        }
+
+        /* State Masa Lalu (Past) */
+        .card.past {
+            opacity: 1;
+            filter: grayscale(0%);
+            border-color: var(--primary); /* Border pink menandakan sudah selesai */
+            transform: scale(0.85); /* Tetap kecil tapi berwarna */
+        }
+
+        .icon-box {
+            width: 80px;
+            height: 80px;
+            background: var(--bg);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 2.5rem;
+            color: var(--primary);
+            border: 3px solid var(--primary);
+        }
+
+        h3 { font-size: 1.8rem; margin-bottom: 10px; color: #333; }
+        p { font-size: 1.1rem; color: #666; line-height: 1.6; }
+
+        /* NOMOR URUT */
+        .step-number {
+            position: absolute;
+            top: -60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ccc;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            transition: 0.5s;
+            z-index: 6;
+            border: 4px solid var(--bg);
+        }
+        .step-number.active { background: var(--primary); width: 50px; height: 50px; font-size: 1.4rem; top: -70px; }
+        .step-number.past { background: var(--primary); }
+
+        /* --- TOMBOL --- */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 20px;
+            z-index: 10;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 50px;
+            background: white;
+            color: var(--primary);
+            font-family: inherit;
+            font-weight: bold;
+            font-size: 1.2rem;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--primary);
+            color: white;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(255, 158, 170, 0.3);
+        }
+
+        .btn:disabled {
+            background: #f0f0f0;
+            color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* --- RESPONSIVE MOBILE --- */
+        @media (max-width: 768px) {
+            :root {
+                --card-width: 85vw; /* Di HP jadi hampir full screen */
+                --gap: 30px;
+            }
+            h1 { font-size: 1.8rem; }
+            .card { padding: 30px 20px; }
+            h3 { font-size: 1.4rem; }
+            p { font-size: 0.95rem; }
+            .slider-container { height: 400px; }
+            .step-number { top: -45px; }
+            .step-number.active { top: -55px; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Engineering Roadmap</h1>
+        <div class="subtitle">Step <span id="lbl-step">1</span> of <span id="lbl-total">5</span></div>
+    </header>
+
+    <div class="slider-container">
+        <div class="track" id="track">
+            </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="prevBtn" onclick="move(-1)"><i class="fas fa-chevron-left"></i> Prev</button>
+        <button class="btn" id="nextBtn" onclick="move(1)">Next <i class="fas fa-chevron-right"></i></button>
+    </div>
+
+    <script>
+        // --- DATA KONTEN ---
+        const data = [
+            { icon: "fa-code", title: "Pemrograman Dasar", desc: "Pelajari logika algoritma, variabel, looping, dan fungsi menggunakan C++ atau Python." },
+            { icon: "fa-microchip", title: "Elektronika", desc: "Pahami komponen dasar: Resistor, Kapasitor, Transistor, dan cara membaca skema rangkaian." },
+            { icon: "fa-robot", title: "Microcontroller", desc: "Mulai coding hardware dengan Arduino. Buat LED berkedip hingga membaca sensor suhu." },
+            { icon: "fa-wifi", title: "IoT & Network", desc: "Hubungkan alat ke internet menggunakan ESP32 dan protokol MQTT atau HTTP request." },
+            { icon: "fa-user-graduate", title: "Tugas Akhir", desc: "Rancang sistem terintegrasi yang kompleks sebagai syarat kelulusan dan portofolio." }
+        ];
+
+        let currentIndex = 0;
+        const track = document.getElementById('track');
+        
+        // --- RENDER AWAL ---
+        function init() {
+            document.getElementById('lbl-total').innerText = data.length;
+            track.innerHTML = ''; 
+            
+            data.forEach((item, index) => {
+                // Wrapper
+                const wrapper = document.createElement('div');
+                wrapper.className = 'card-wrapper';
+                
+                // Connector (Hanya muncul JIKA bukan item terakhir)
+                let connectorHTML = '';
+                if (index < data.length - 1) {
+                    connectorHTML = `<div class="connector" id="line-${index}"></div>`;
+                }
+
+                wrapper.innerHTML = `
+                    <div class="step-number" id="num-${index}">${index + 1}</div>
+                    <div class="card" id="card-${index}" onclick="jumpTo(${index})">
+                        <div class="icon-box"><i class="fa-solid ${item.icon}"></i></div>
+                        <h3>${item.title}</h3>
+                        <p>${item.desc}</p>
+                    </div>
+                    ${connectorHTML}
+                `;
+                
+                track.appendChild(wrapper);
+            });
+
+            updateUI();
+        }
+
+        // --- LOGIKA GERAKAN ---
+        function move(direction) {
+            const nextIndex = currentIndex + direction;
+            // Validasi batas
+            if (nextIndex >= 0 && nextIndex < data.length) {
+                currentIndex = nextIndex;
+                updateUI();
+            }
+        }
+
+        function jumpTo(index) {
+            currentIndex = index;
+            updateUI();
+        }
+
+        function updateUI() {
+            // 1. Ambil nilai lebar kartu & gap dari CSS (agar sinkron jika diubah di CSS)
+            // Kita pakai computedStyle untuk akurasi
+            const style = getComputedStyle(document.body);
+            // ParseInt menghapus 'px' di belakang angka
+            // Untuk card-width mobile yang pakai 'vw', kita ambil offsetWidth element asli saja biar aman
+            
+            // Cara paling aman menghitung jarak geser:
+            // Ambil elemen wrapper pertama untuk tahu lebar pastinya di layar user
+            const wrapperEl = document.querySelector('.card-wrapper');
+            let itemWidth = 0;
+            
+            if (wrapperEl) {
+                 // Lebar elemen + gap (kita asumsikan gap konstan dari CSS)
+                 // Kita ambil gap dari variable root manual karena offsetRight tidak standard
+                 const gapVal = parseFloat(style.getPropertyValue('--gap')) || 100; // Default 100 kalau gagal baca
+                 
+                 // Jika mobile (responsive), wrapperEl.offsetWidth akan menyesuaikan
+                 itemWidth = wrapperEl.offsetWidth + gapVal;
+            } else {
+                // Fallback kalau belum render (jarang terjadi)
+                itemWidth = 700; 
+            }
+
+            // 2. Hitung geseran (Hanya X axis)
+            // Rumus: Index * (Lebar + Gap)
+            // Kita berikan nilai NEGATIF agar track geser ke kiri
+            const translateX = -(currentIndex * itemWidth);
+            
+            // Kita pertahankan translateY(-50%) untuk centering vertikal
+            track.style.transform = `translateY(-50%) translateX(${translateX}px)`;
+
+            // 3. Update Tampilan Kartu & Garis
+            data.forEach((_, index) => {
+                const card = document.getElementById(`card-${index}`);
+                const num = document.getElementById(`num-${index}`);
+                const line = document.getElementById(`line-${index}`);
+
+                // Reset Class
+                card.className = 'card';
+                num.className = 'step-number';
+
+                if (index === currentIndex) {
+                    // AKTIF
+                    card.classList.add('active');
+                    num.classList.add('active');
+                } else if (index < currentIndex) {
+                    // MASA LALU
+                    card.classList.add('past');
+                    num.classList.add('past'); 
+                }
+
+                // Update Garis Konektor
+                if (line) {
+                    if (index < currentIndex) {
+                        line.style.transform = 'scaleX(1)'; // Nyambung penuh
+                    } else {
+                        line.style.transform = 'scaleX(0)'; // Putus
+                    }
+                }
+            });
+
+            // 4. Update Kontrol
+            document.getElementById('lbl-step').innerText = currentIndex + 1;
+            document.getElementById('prevBtn').disabled = currentIndex === 0;
+            
+            const nextBtn = document.getElementById('nextBtn');
+            if (currentIndex === data.length - 1) {
+                nextBtn.innerHTML = 'Finish <i class="fas fa-check"></i>';
+                nextBtn.disabled = true;
+            } else {
+                nextBtn.innerHTML = 'Next <i class="fas fa-chevron-right"></i>';
+                nextBtn.disabled = false;
+            }
+        }
+
+        // Jalankan
+        // Kita pakai setTimeout 0 agar CSS sempat ter-load dan perhitungan width akurat
+        window.onload = () => setTimeout(init, 0);
+        
+        // Update posisi kalau user resize layar
+        window.onresize = updateUI;
+
+    </script>
+</body>
+</html>
